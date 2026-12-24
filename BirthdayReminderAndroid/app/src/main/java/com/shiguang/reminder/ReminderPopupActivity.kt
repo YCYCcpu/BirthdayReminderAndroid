@@ -41,6 +41,8 @@ class ReminderPopupActivity : AppCompatActivity() {
         val repeat = intent.getStringExtra("extra_repeat") ?: "不重复"
         val time = intent.getStringExtra("extra_time") ?: "09:00"
         val baseDate = intent.getStringExtra("extra_base_date") ?: occDateStr
+        val isLunar = intent.getBooleanExtra("extra_is_lunar", false)
+        val isLeapMonth = intent.getBooleanExtra("extra_is_leap_month", false)
 
         val fakeReminder = Reminder(
             id = reminderId,
@@ -49,10 +51,11 @@ class ReminderPopupActivity : AppCompatActivity() {
             date = baseDate,
             time = time,
             repeat = repeat,
-            note = note
+            note = note,
+            isLunar = isLunar,
+            isLeapMonth = isLeapMonth
         )
         val occDate = parseSimpleDate(occDateStr)
-        val anniv = getAnniversaryLabel(fakeReminder, occDate)
 
         val banner = findViewById<View>(R.id.popupBanner)
         val isToday = daysLeft == 0
@@ -68,10 +71,11 @@ class ReminderPopupActivity : AppCompatActivity() {
             daysLeft > 0 -> "还有 $daysLeft 天"
             else -> "已过 ${-daysLeft} 天"
         }
-        findViewById<TextView>(R.id.tvPopupCountdown).text = "$countdown$anniv"
+        findViewById<TextView>(R.id.tvPopupCountdown).text = countdown
         findViewById<TextView>(R.id.tvPopupTitle).text = title
+        val baseLabel = formatBaseDateLabel(fakeReminder)
         findViewById<TextView>(R.id.tvPopupMeta).text =
-            "目标日期：${occDate.year}年${occDate.month}月${occDate.day}日 $time\n重复方式：$repeat  |  原始日期：$baseDate"
+            "目标日期：${occDate.year}年${occDate.month}月${occDate.day}日 $time\n重复方式：$repeat  |  原始日期：$baseLabel"
 
         val tvNote = findViewById<TextView>(R.id.tvPopupNote)
         if (note.isNotBlank()) {

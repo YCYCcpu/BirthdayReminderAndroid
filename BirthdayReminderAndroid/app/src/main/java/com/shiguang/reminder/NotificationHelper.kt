@@ -71,6 +71,8 @@ object NotificationHelper {
             putExtra("extra_repeat", reminder.repeat)
             putExtra("extra_time", reminder.time)
             putExtra("extra_base_date", reminder.date)
+            putExtra("extra_is_lunar", reminder.isLunar)
+            putExtra("extra_is_leap_month", reminder.isLeapMonth)
         }
 
         val reqCode = AlarmScheduler.requestCodeFor("${reminder.id}:$notifyKey")

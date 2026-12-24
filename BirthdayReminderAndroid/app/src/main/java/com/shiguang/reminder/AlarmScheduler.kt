@@ -79,17 +79,12 @@ object AlarmScheduler {
         val baseOcc = getNextOccurrence(reminder, today)
         val candidates = mutableListOf<SimpleDate>()
         candidates.add(baseOcc)
-        if (reminder.repeat == "每年") {
-            val base = parseSimpleDate(reminder.date)
-            candidates.add(safeSimpleDate(baseOcc.year + 1, base.month, base.day))
-        } else if (reminder.repeat == "每月") {
-            val base = parseSimpleDate(reminder.date)
-            val nextMonth = if (baseOcc.month == 12) {
-                safeSimpleDate(baseOcc.year + 1, 1, base.day)
-            } else {
-                safeSimpleDate(baseOcc.year, baseOcc.month + 1, base.day)
+        if (reminder.repeat == "每年" || reminder.repeat == "每月") {
+            val nextStart = baseOcc.plusDays(1)
+            val secondOcc = getNextOccurrence(reminder, nextStart)
+            if (secondOcc != baseOcc) {
+                candidates.add(secondOcc)
             }
-            candidates.add(nextMonth)
         }
 
         var best: NextTrigger? = null

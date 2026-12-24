@@ -9,12 +9,14 @@ data class Reminder(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val category: String = "生日",
-    val date: String, // YYYY-MM-DD
+    val date: String, // YYYY-MM-DD（当 isLunar=true 时存农历年月日）
     val time: String = "09:00", // HH:mm
     val repeat: String = "每年", // 不重复 / 每年 / 每月
     val advanceDays: List<Int> = listOf(0, 3),
     val note: String = "",
     val enabled: Boolean = true,
+    val isLunar: Boolean = false,
+    val isLeapMonth: Boolean = false,
     val notifiedKeys: List<String> = emptyList(),
     val snoozeUntilMillis: Long? = null
 ) {
@@ -28,6 +30,8 @@ data class Reminder(
         put("advance_days", JSONArray(advanceDays.distinct().sorted()))
         put("note", note)
         put("enabled", enabled)
+        put("is_lunar", isLunar)
+        put("is_leap_month", isLeapMonth)
         put("notified_keys", JSONArray(notifiedKeys.takeLast(30)))
         if (snoozeUntilMillis != null) {
             put("snooze_until_millis", snoozeUntilMillis)
@@ -71,6 +75,8 @@ data class Reminder(
                 advanceDays = advList.distinct().sorted(),
                 note = obj.optString("note", ""),
                 enabled = obj.optBoolean("enabled", true),
+                isLunar = obj.optBoolean("is_lunar", false),
+                isLeapMonth = obj.optBoolean("is_leap_month", false),
                 notifiedKeys = notifList,
                 snoozeUntilMillis = snooze
             )
@@ -125,7 +131,7 @@ fun parseSimpleDate(dateStr: String): SimpleDate {
     return try {
         val parts = dateStr.trim().split("-")
         SimpleDate(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         todayDate()
     }
 }
@@ -136,7 +142,7 @@ fun parseHourMinute(timeStr: String): Pair<Int, Int> {
         val h = parts[0].toInt().coerceIn(0, 23)
         val m = parts[1].toInt().coerceIn(0, 59)
         h to m
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         9 to 0
     }
 }
@@ -151,8 +157,12 @@ fun safeSimpleDate(year: Int, month: Int, day: Int): SimpleDate {
     return SimpleDate(year, month, day.coerceAtMost(maxDay))
 }
 
+/** 计算下一次发生日期（公历），兼容农历与公历。 */
 fun getNextOccurrence(reminder: Reminder, today: SimpleDate = todayDate()): SimpleDate {
     val base = parseSimpleDate(reminder.date)
+    if (reminder.isLunar) {
+        return getNextLunarOccurrence(base, reminder.isLeapMonth, reminder.repeat, today)
+    }
     return when (reminder.repeat) {
         "每年" -> {
             var cand = safeSimpleDate(today.year, base.month, base.day)
@@ -176,16 +186,58 @@ fun getNextOccurrence(reminder: Reminder, today: SimpleDate = todayDate()): Simp
     }
 }
 
-fun getAnniversaryLabel(reminder: Reminder, occDate: SimpleDate): String {
-    val base = parseSimpleDate(reminder.date)
-    val diff = occDate.year - base.year
-    if (diff <= 0) return ""
-    return when (reminder.category) {
-        "生日" -> "（${diff}岁生日）"
-        "纪念日" -> "（第${diff}周年）"
-        else -> ""
+private fun getNextLunarOccurrence(
+    base: SimpleDate,
+    isLeap: Boolean,
+    repeat: String,
+    today: SimpleDate
+): SimpleDate {
+    return when (repeat) {
+        "每年" -> {
+            // 检查当前农历年前一年到后一年，确保跨年（如腊月/正月）不漏
+            val startLunarYear = LunarCalendar.solarToLunar(today).year
+            for (y in (startLunarYear - 1)..(startLunarYear + 2)) {
+                val cand = LunarCalendar.lunarToSolar(LunarDate(y, base.month, base.day, isLeap))
+                if (cand.compareTo(today) >= 0) {
+                    return cand
+                }
+            }
+            LunarCalendar.lunarToSolar(LunarDate(startLunarYear + 1, base.month, base.day, isLeap))
+        }
+        "每月" -> {
+            val todayLunar = LunarCalendar.solarToLunar(today)
+            var y = todayLunar.year
+            var m = todayLunar.month
+            for (i in 0 until 4) {
+                val cand = LunarCalendar.lunarToSolar(LunarDate(y, m, base.day, false))
+                if (cand.compareTo(today) >= 0) {
+                    return cand
+                }
+                m++
+                if (m > 12) {
+                    m = 1
+                    y++
+                }
+            }
+            LunarCalendar.lunarToSolar(LunarDate(y, m, base.day, false))
+        }
+        else -> LunarCalendar.lunarToSolar(LunarDate(base.year, base.month, base.day, isLeap))
     }
 }
+
+/** 格式化显示原始日期（公历或农历）。 */
+fun formatBaseDateLabel(reminder: Reminder): String {
+    val base = parseSimpleDate(reminder.date)
+    return if (reminder.isLunar) {
+        LunarDate(base.year, base.month, base.day, reminder.isLeapMonth).toShortString()
+    } else {
+        base.toString()
+    }
+}
+
+/** 不再追加“第几周年/几岁生日”后缀。 */
+@Suppress("UNUSED_PARAMETER")
+fun getAnniversaryLabel(reminder: Reminder, occDate: SimpleDate): String = ""
 
 fun formatAdvanceDays(days: List<Int>): String {
     if (days.isEmpty()) return "当天"

@@ -59,11 +59,15 @@ class ReminderAdapter(
         ) {
             val ctx = itemView.context
             val daysLeft = todayDate().daysUntil(occ)
-            val anniv = getAnniversaryLabel(item, occ)
 
-            tvCategory.text = item.category
-            tvTitle.text = item.title + if (anniv.isNotEmpty()) " $anniv" else ""
-            tvMeta.text = "下次：$occ ${item.time} · ${item.repeat}"
+            tvCategory.text = if (item.isLunar) "${item.category}·农历" else item.category
+            tvTitle.text = item.title
+            tvMeta.text = if (item.isLunar) {
+                val baseLabel = formatBaseDateLabel(item)
+                "下次：$occ ($baseLabel) ${item.time} · ${item.repeat}"
+            } else {
+                "下次：$occ ${item.time} · ${item.repeat}"
+            }
             tvAdvance.text = "提醒：${formatAdvanceDays(item.advanceDays)}"
 
             tvCountdown.text = when {

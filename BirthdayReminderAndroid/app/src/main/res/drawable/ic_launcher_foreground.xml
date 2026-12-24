@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 白色圆角日历卡片 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,30 L76,30 Q82,30 82,36 L82,74 Q82,80 76,80 L32,80 Q26,80 26,74 L26,36 Q26,30 32,30 Z" />
+
+    <!-- 日历顶部珊瑚红横条 -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M32,30 L76,30 Q82,30 82,36 L82,45 L26,45 L26,36 Q26,30 32,30 Z" />
+
+    <!-- 两个日历挂环 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,24 Q42,24 42,26 L42,35 Q42,37 40,37 Q38,37 38,35 L38,26 Q38,24 40,24 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68,24 Q70,24 70,26 L70,35 Q70,37 68,37 Q66,37 66,35 L66,26 Q66,24 68,24 Z" />
+
+    <!-- 铃铛主体（蓝色） -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M54,50 C48,50 44,54.5 44,60 L44,65 L41,68 L41,70 L67,70 L67,68 L64,65 L64,60 C64,54.5 60,50 54,50 Z" />
+    <!-- 铃铛顶部圆点 -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M54,47 A2.2,2.2 0 1,1 53.9,47 Z" />
+    <!-- 铃铛底部铃舌 -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M51,71.5 A3,3 0 0,0 57,71.5 Z" />
+
+</vector>

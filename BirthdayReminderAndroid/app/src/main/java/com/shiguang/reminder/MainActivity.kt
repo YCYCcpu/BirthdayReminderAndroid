@@ -10,10 +10,14 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.NumberPicker
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -129,6 +133,8 @@ class MainActivity : AppCompatActivity() {
             putExtra("extra_repeat", demo.repeat)
             putExtra("extra_time", demo.time)
             putExtra("extra_base_date", demo.date)
+            putExtra("extra_is_lunar", demo.isLunar)
+            putExtra("extra_is_leap_month", demo.isLeapMonth)
         }
         startActivity(popupIntent)
     }
@@ -162,12 +168,54 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showLunarPickerDialog(
+        current: SimpleDate,
+        onSelected: (SimpleDate) -> Unit
+    ) {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_lunar_picker, null)
+        val npYear = view.findViewById<NumberPicker>(R.id.npLunarYear)
+        val npMonth = view.findViewById<NumberPicker>(R.id.npLunarMonth)
+        val npDay = view.findViewById<NumberPicker>(R.id.npLunarDay)
+
+        val monthLabels = Array(12) { LunarCalendar.monthName(it + 1) }
+        val dayLabels = Array(30) { LunarCalendar.dayName(it + 1) }
+
+        npYear.minValue = 1900
+        npYear.maxValue = 2100
+        npYear.value = current.year.coerceIn(1900, 2100)
+        npYear.wrapSelectorWheel = false
+
+        npMonth.minValue = 1
+        npMonth.maxValue = 12
+        npMonth.displayedValues = monthLabels
+        npMonth.value = current.month.coerceIn(1, 12)
+
+        npDay.minValue = 1
+        npDay.maxValue = 30
+        npDay.displayedValues = dayLabels
+        npDay.value = current.day.coerceIn(1, 30)
+
+        AlertDialog.Builder(this)
+            .setTitle("选择农历日期")
+            .setView(view)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定") { _, _ ->
+                onSelected(SimpleDate(npYear.value, npMonth.value, npDay.value))
+            }
+            .show()
+    }
+
     private fun showEditDialog(existing: Reminder?) {
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_edit_reminder, null)
         val etTitle = view.findViewById<EditText>(R.id.etTitle)
         val spCategory = view.findViewById<Spinner>(R.id.spCategory)
+        val rgCalendarType = view.findViewById<RadioGroup>(R.id.rgCalendarType)
+        val rbSolar = view.findViewById<RadioButton>(R.id.rbSolar)
+        val rbLunar = view.findViewById<RadioButton>(R.id.rbLunar)
+        val cbLeapMonth = view.findViewById<CheckBox>(R.id.cbLeapMonth)
         val btnPickDate = view.findViewById<Button>(R.id.btnPickDate)
         val btnPickTime = view.findViewById<Button>(R.id.btnPickTime)
+        val tvDatePreview = view.findViewById<TextView>(R.id.tvDatePreview)
         val spRepeat = view.findViewById<Spinner>(R.id.spRepeat)
         val cbAdv0 = view.findViewById<CheckBox>(R.id.cbAdv0)
         val cbAdv1 = view.findViewById<CheckBox>(R.id.cbAdv1)
@@ -185,10 +233,23 @@ class MainActivity : AppCompatActivity() {
         )
 
         var selectedDate = if (existing != null) parseSimpleDate(existing.date) else todayDate()
+        var isLunar = existing?.isLunar ?: false
+        var isLeapMonth = existing?.isLeapMonth ?: false
         var (selHour, selMin) = if (existing != null) parseHourMinute(existing.time) else (9 to 0)
 
-        fun updateDateBtn() {
-            btnPickDate.text = selectedDate.toString()
+        fun updateDateUi() {
+            cbLeapMonth.visibility = if (isLunar) View.VISIBLE else View.GONE
+            cbLeapMonth.isChecked = isLeapMonth
+            if (isLunar) {
+                val lunar = LunarDate(selectedDate.year, selectedDate.month, selectedDate.day, isLeapMonth)
+                btnPickDate.text = lunar.toDisplayString()
+                val solar = LunarCalendar.lunarToSolar(lunar)
+                tvDatePreview.text = "对应公历：$solar"
+            } else {
+                btnPickDate.text = selectedDate.toString()
+                val lunar = LunarCalendar.solarToLunar(selectedDate)
+                tvDatePreview.text = "对应${lunar.toDisplayString()}"
+            }
         }
 
         fun updateTimeBtn() {
@@ -203,6 +264,8 @@ class MainActivity : AppCompatActivity() {
             spRepeat.setSelection(repIdx)
             etNote.setText(existing.note)
 
+            if (isLunar) rbLunar.isChecked = true else rbSolar.isChecked = true
+
             cbAdv0.isChecked = 0 in existing.advanceDays
             cbAdv1.isChecked = 1 in existing.advanceDays
             cbAdv3.isChecked = 3 in existing.advanceDays
@@ -213,18 +276,49 @@ class MainActivity : AppCompatActivity() {
             etCustomAdv.setText(custom.joinToString(","))
         }
 
-        updateDateBtn()
+        updateDateUi()
         updateTimeBtn()
 
+        rgCalendarType.setOnCheckedChangeListener { _, checkedId ->
+            val wantLunar = checkedId == R.id.rbLunar
+            if (wantLunar != isLunar) {
+                if (wantLunar) {
+                    val converted = LunarCalendar.solarToLunar(selectedDate)
+                    selectedDate = SimpleDate(converted.year, converted.month, converted.day)
+                    isLeapMonth = converted.isLeap
+                } else {
+                    val converted = LunarCalendar.lunarToSolar(
+                        LunarDate(selectedDate.year, selectedDate.month, selectedDate.day, isLeapMonth)
+                    )
+                    selectedDate = converted
+                    isLeapMonth = false
+                }
+                isLunar = wantLunar
+                updateDateUi()
+            }
+        }
+
+        cbLeapMonth.setOnCheckedChangeListener { _, checked ->
+            isLeapMonth = checked
+            updateDateUi()
+        }
+
         btnPickDate.setOnClickListener {
-            DatePickerDialog(
-                this,
-                { _, y, m, d ->
-                    selectedDate = SimpleDate(y, m + 1, d)
-                    updateDateBtn()
-                },
-                selectedDate.year, selectedDate.month - 1, selectedDate.day
-            ).show()
+            if (isLunar) {
+                showLunarPickerDialog(selectedDate) { chosen ->
+                    selectedDate = chosen
+                    updateDateUi()
+                }
+            } else {
+                DatePickerDialog(
+                    this,
+                    { _, y, m, d ->
+                        selectedDate = SimpleDate(y, m + 1, d)
+                        updateDateUi()
+                    },
+                    selectedDate.year, selectedDate.month - 1, selectedDate.day
+                ).show()
+            }
         }
 
         btnPickTime.setOnClickListener {
@@ -276,6 +370,8 @@ class MainActivity : AppCompatActivity() {
                     advanceDays = advList.distinct().sorted(),
                     note = etNote.text.toString().trim(),
                     enabled = existing?.enabled ?: true,
+                    isLunar = isLunar,
+                    isLeapMonth = isLunar && isLeapMonth,
                     notifiedKeys = emptyList(),
                     snoozeUntilMillis = null
                 )
